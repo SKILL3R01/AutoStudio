@@ -32,7 +32,7 @@ export function wordTimes(words: string[], spoken: { w: string; t: number }[], s
   return out;
 }
 
-const patternCache = new WeakMap<CanvasImageSource, { key: string; pat: CanvasPattern }>();
+const patternCache = new WeakMap<CanvasImageSource, Map<string, CanvasPattern>>();
 
 function drawKtype(ctx: CanvasRenderingContext2D, it: MotionItem, t: number, a: WidgetApi) {
   const raw = s(it.text, '');
@@ -58,13 +58,18 @@ function drawKtype(ctx: CanvasRenderingContext2D, it: MotionItem, t: number, a: 
   });
   const times = wordTimes(words, a.words, n(it.textStart, 0.1), n(it.spread, Math.max(0.6, it.dur * 0.6)));
   const totalH = lines.length * lh, align = s(it.align, 'center');
+  // Auto-fit: a single long word can't wrap, and many lines can't be taller than the frame — scale the block down.
+  const widest = Math.max(...lines.map((ln) => ln.reduce((x, w) => x + w.width, 0) + space * (ln.length - 1)));
+  const fit = Math.min(1, maxW / Math.max(1, widest), (a.frame.h * 0.82) / Math.max(1, totalH + size * 0.3));
+  if (fit < 1) ctx.scale(fit, fit);
   // Picture inside the letters: one pattern covering the text block.
   let pat: CanvasPattern | null = null;
   const img = style === 'image' && it.asset ? a.image(String(it.asset)) : undefined;
   if (img) {
     const bw = maxW, bh = totalH + size * 0.4, key = `${bw}x${bh}`;
-    const hit = patternCache.get(img);
-    if (hit?.key === key) pat = hit.pat;
+    const byKey = patternCache.get(img) ?? new Map<string, CanvasPattern>();
+    patternCache.set(img, byKey);
+    if (byKey.has(key)) pat = byKey.get(key)!;
     else {
       const c = document.createElement('canvas');
       c.width = Math.ceil(bw);
@@ -73,7 +78,7 @@ function drawKtype(ctx: CanvasRenderingContext2D, it: MotionItem, t: number, a: 
       const iw = (img as HTMLImageElement).width || 1, ih = (img as HTMLImageElement).height || 1, sc = Math.max(bw / iw, bh / ih);
       g.drawImage(img, (bw - iw * sc) / 2, (bh - ih * sc) / 2, iw * sc, ih * sc);
       pat = ctx.createPattern(c, 'no-repeat');
-      if (pat) patternCache.set(img, { key, pat });
+      if (pat) byKey.set(key, pat);
     }
     pat?.setTransform(new DOMMatrix().translate(-bw / 2, -bh / 2));
   }
@@ -107,7 +112,7 @@ function drawKtype(ctx: CanvasRenderingContext2D, it: MotionItem, t: number, a: 
           case 'wave': ctx.translate(0, (1 - oe) * size * 0.7 + Math.sin(t * 3 + k * 0.6 + wd.i) * size * 0.02); alpha = oe; break;
           case 'scramble': if (e < 1) glyph = GLYPHS[Math.floor((t * 24 + k * 7 + wd.i * 3) % GLYPHS.length)]; break;
           case 'mask': ctx.beginPath(); ctx.rect(-cw, -size * 0.55, cw * 2, size * 1.1); ctx.clip(); ctx.translate(0, (1 - oe) * size * 1.05); break;
-          case 'blur': ctx.filter = `blur(${((1 - oe) * size * 0.15).toFixed(1)}px)`; alpha = oe; ctx.scale(1 + (1 - oe) * 0.3, 1 + (1 - oe) * 0.3); break;
+          case 'blur': if (oe < 0.98) (ctx.filter = `blur(${((1 - oe) * size * 0.15).toFixed(1)}px)`), ctx.scale(1 + (1 - oe) * 0.3, 1 + (1 - oe) * 0.3); alpha = oe; break;
           case 'elastic': { const sc = Math.max(0, elastic(e)); ctx.scale(sc, sc); break; }
           case 'flip': ctx.scale(1, Math.max(0.02, Math.sin(oe * Math.PI / 2))); alpha = clamp(e * 2); break;
           case 'track': ctx.translate((k - wd.w.length / 2) * (1 - oe) * size * 0.5, 0); alpha = oe; break;
@@ -173,7 +178,17 @@ function drawKphoto(ctx: CanvasRenderingContext2D, it: MotionItem, t: number, a:
   if (veil > 0) (ctx.fillStyle = `rgba(0,0,0,${veil})`), ctx.fillRect(-w / 2, -h / 2, w, h);
 }
 
+/** A failing layer is skipped (reported once) instead of stopping the whole frame. */
+const reported = new Set<string>();
+const safe = (fn: (ctx: CanvasRenderingContext2D, it: MotionItem, t: number, a: WidgetApi) => void) => (ctx: CanvasRenderingContext2D, it: MotionItem, t: number, a: WidgetApi) => {
+  try {
+    fn(ctx, it, t, a);
+  } catch (e) {
+    if (!reported.has(it.id)) (reported.add(it.id), console.warn('Typography layer skipped', it.id, e));
+  }
+};
+
 export const TYPO_WIDGETS: Record<string, (ctx: CanvasRenderingContext2D, it: MotionItem, t: number, a: WidgetApi) => void> = {
-  ktype: drawKtype,
-  kphoto: drawKphoto,
+  ktype: safe(drawKtype),
+  kphoto: safe(drawKphoto),
 };

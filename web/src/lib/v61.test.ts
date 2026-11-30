@@ -32,6 +32,21 @@ describe('v6.1 free stock images', () => {
   });
 });
 
+describe('v6.1.1 typography fixes', () => {
+  it('a long word is scaled down to fit its width instead of running off the frame', async () => {
+    const { TYPO_WIDGETS } = await import('../motion/typowidgets');
+    const calls: number[] = [];
+    const ctx = new Proxy({}, { get: (_, k) => (k === 'measureText' ? (t: string) => ({ width: t.length * 100 }) : k === 'scale' ? (x: number) => calls.push(x) : () => undefined), set: () => true }) as unknown as CanvasRenderingContext2D;
+    const api = { pal: TYPOGRAPHY.variants[0].palette, frame: { w: 1920, h: 1080 }, words: [], shade: (h: string) => h, image: () => undefined, cover: () => undefined, text: () => undefined, icon: () => undefined };
+    TYPO_WIDGETS.ktype(ctx, { id: 'k', type: 'widget', widget: 'ktype', start: 0, dur: 3, text: 'CYBERSECURITY', width: 650, size: 150 }, 2, api);
+    expect(calls[0]).toBeCloseTo(0.5);
+  });
+  it('a broken layer is skipped instead of throwing', async () => {
+    const { TYPO_WIDGETS } = await import('../motion/typowidgets');
+    expect(() => TYPO_WIDGETS.ktype(null as unknown as CanvasRenderingContext2D, { id: 'x', type: 'widget', start: 0, dur: 1, text: 'hi' }, 0.5, null as never)).not.toThrow();
+  });
+});
+
 describe('v6.1 kinetic typography', () => {
   it('words appear on their spoken time, or evenly when the narration does not match', () => {
     expect(wordTimes(['EVERY', 'WORD', 'MOVES'], [{ w: 'every', t: 0.2 }, { w: 'word,', t: 0.6 }, { w: 'moves!', t: 1.1 }], 0.1, 1)).toEqual([0.2, 0.6, 1.1]);

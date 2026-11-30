@@ -2,6 +2,12 @@
 export interface NewsItem { title: string; text: string; tryIt?: { event: string; detail?: string } }
 export const WHATS_NEW: { version: string; items: NewsItem[] }[] = [
   {
+    version: '6.1.1',
+    items: [
+      { title: 'Typography fixes', text: 'Long words (like CYBERSECURITY) now shrink to fit instead of running off the frame, and one broken layer can no longer leave the preview empty.' },
+    ],
+  },
+  {
     version: '6.1.0',
     items: [
       { title: 'Kinetic typography', text: 'New Story Studio style: the whole video is type. 20 modern layouts (editorial, Swiss grid, brutalist, split screen, picture inside the letters, outline / fill, 3D extruded, word swap, counters…), every word animated on the voice with 10 letter animations, and a camera moving across one big canvas.', tryIt: { event: 'autostudio:dialog', detail: 'story' } },

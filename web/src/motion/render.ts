@@ -108,6 +108,7 @@ export function drawGroup(ctx: CanvasRenderingContext2D, g: MotionGroup, lt: num
     if (lt < it.start || lt >= it.start + it.dur || it.type === 'camera' || it.type === 'marker') continue;
     const local = lt - it.start;
     ctx.save();
+    try {
     const api = apiFor(ctx, g, it, words);
     if (it.type === 'background') drawBackground(ctx, it, local, g.palette, R);
     else if (it.type === 'light') drawLight(ctx, it, local, R);
@@ -125,10 +126,15 @@ export function drawGroup(ctx: CanvasRenderingContext2D, g: MotionGroup, lt: num
       ctx.translate(-cam.x, -cam.y);
       drawItem(ctx, it, local, g.palette, api);
     }
+    } catch (e) {
+      // One broken layer must not blank the whole frame (preview or export).
+      if (!badLayers.has(it.id)) (badLayers.add(it.id), console.warn('Motion layer skipped', it.id, e));
+    }
     ctx.restore();
   }
   ctx.restore();
 }
+const badLayers = new Set<string>();
 
 function place(ctx: CanvasRenderingContext2D, it: MotionItem, p: Pose) {
   ctx.translate((it.x ?? 0) + p.dx + (p.jitter ? Math.sin(p.jitter * 97) * p.jitter : 0), (it.y ?? 0) + p.dy);
