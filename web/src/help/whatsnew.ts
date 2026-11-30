@@ -2,7 +2,7 @@
 export interface NewsItem { title: string; text: string; tryIt?: { event: string; detail?: string } }
 export const WHATS_NEW: { version: string; items: NewsItem[] }[] = [
   {
-    version: '6.1.1',
+    version: '6.1.2',
     items: [
       { title: 'Typography fixes', text: 'Long words (like CYBERSECURITY) now shrink to fit instead of running off the frame, and one broken layer can no longer leave the preview empty.' },
     ],
